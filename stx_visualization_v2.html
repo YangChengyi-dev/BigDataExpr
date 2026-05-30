@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STX快递物流可视化分析 - 样式进阶版</title>
+    <!-- 引入 ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a1a1a; /* 改为深色背景主题 */
+            margin: 0;
+            padding: 20px;
+            color: #ecf0f1;
+        }
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 20px;
+        }
+        h1 {
+            color: #3498db;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        .chart-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+        .chart-card {
+            background: #2c3e50; /* 卡片改为深蓝色 */
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+            padding: 25px;
+            flex: 1;
+            min-width: 550px;
+            border: 1px solid #34495e;
+        }
+        h3 {
+            margin-top: 0;
+            color: #bdc3c7;
+            border-left: 4px solid #e74c3c;
+            padding-left: 10px;
+        }
+        .chart-container {
+            height: 400px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>STX物流数据可视化 - 风格变体版</h1>
+        <p>实验要求：改变图表属性、颜色、粗细等样式特征</p>
+    </header>
+
+    <div class="chart-row">
+        <!-- 任务 1: 订单量折线图 (样式变体) -->
+        <div class="chart-card">
+            <h3>1. 每日平均订单量 (深色科技风)</h3>
+            <div id="orderChart" class="chart-container"></div>
+        </div>
+
+        <!-- 任务 2: 距离统计折线图 (阶梯样式) -->
+        <div class="chart-card">
+            <h3>2. 运输距离统计 (阶梯折线)</h3>
+            <div id="distanceChart" class="chart-container"></div>
+        </div>
+    </div>
+
+    <div class="chart-row">
+        <!-- 任务 3: 各区网点分布柱状图 (横向展示) -->
+        <div class="chart-card">
+            <h3>3. 各行政区网点分布 (横向柱状图)</h3>
+            <div id="districtChart" class="chart-container"></div>
+        </div>
+
+        <!-- 任务 4: 加分题 - 地理位置散点图 (星空主题) -->
+        <div class="chart-card">
+            <h3>4. 物流网点空间分布 (热力感散点)</h3>
+            <div id="mapChart" class="chart-container" style="height: 500px;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 基础数据准备 ---
+    const center = { name: 'STX配送中心', coord: [118.42, 31.95] };
+    const stations = [
+        { id: 1, name: '网点1', coord: [118.58, 32.27], orders: 324, district: '六合区' },
+        { id: 2, name: '网点2', coord: [118.80, 32.05], orders: 178, district: '玄武区' },
+        { id: 3, name: '网点3', coord: [118.48, 32.03], orders: 299, district: '建邺区' },
+        { id: 4, name: '网点4', coord: [118.98, 32.02], orders: 334, district: '栖霞区' },
+        { id: 5, name: '网点5', coord: [118.55, 32.13], orders: 240, district: '鼓楼区' },
+        { id: 6, name: '网点6', coord: [118.73, 32.08], orders: 223, district: '鼓楼区' },
+        { id: 7, name: '网点7', coord: [118.62, 32.05], orders: 166, district: '建邺区' },
+        { id: 8, name: '网点8', coord: [118.85, 31.95], orders: 209, district: '江宁区' },
+        { id: 9, name: '网点9', coord: [118.83, 32.35], orders: 287, district: '六合区' },
+        { id: 10, name: '网点10', coord: [119.02, 32.35], orders: 150, district: '六合区' }
+    ];
+
+    function calculateDistance(coord1, coord2) {
+        const R = 6371;
+        const dLat = (coord2[1] - coord1[1]) * Math.PI / 180;
+        const dLon = (coord2[0] - coord1[0]) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(coord1[1] * Math.PI / 180) * Math.cos(coord2[1] * Math.PI / 180) *
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return parseFloat((2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * R).toFixed(2));
+    }
+
+    const stationNames = stations.map(s => s.name);
+    const orderData = stations.map(s => s.orders);
+    const distanceData = stations.map(s => calculateDistance(center.coord, s.coord));
+
+    const districtCounts = {};
+    stations.forEach(s => districtCounts[s.district] = (districtCounts[s.district] || 0) + 1);
+    const districtNames = Object.keys(districtCounts);
+    const districtValues = Object.values(districtCounts);
+
+    // --- 1. 订单量折线图 (改变：颜色为亮紫色、线条加粗到5px、点改为空心圆、增加最大/最小值标注) ---
+    const orderChart = echarts.init(document.getElementById('orderChart'));
+    orderChart.setOption({
+        backgroundColor: 'transparent',
+        tooltip: { trigger: 'axis' },
+        toolbox: {
+            show: true,
+            iconStyle: { borderColor: '#ecf0f1' }, // 适配深色背景
+            feature: {
+                saveAsImage: { show: true, title: '保存为图片' }
+            }
+        },
+        xAxis: { 
+            type: 'category', 
+            data: stationNames,
+            axisLine: { lineStyle: { color: '#7f8c8d' } }
+        },
+        yAxis: { 
+            type: 'value',
+            splitLine: { lineStyle: { color: '#34495e' } }
+        },
+        series: [{
+            name: '订单量',
+            type: 'line',
+            data: orderData,
+            symbol: 'emptyCircle',
+            symbolSize: 12,
+            lineStyle: { 
+                width: 5, // 线条加粗
+                color: '#9b59b6', // 改变颜色为紫色
+                shadowBlur: 10,
+                shadowColor: 'rgba(155, 89, 182, 0.5)'
+            },
+            itemStyle: { color: '#9b59b6' },
+            markPoint: { // 添加最大最小值标注
+                data: [
+                    { type: 'max', name: '最大值' },
+                    { type: 'min', name: '最小值' }
+                ]
+            }
+        }]
+    });
+
+    // --- 2. 距离统计折线图 (改变：改为阶梯线图 step、颜色改为翠绿色、点改为实心方形、线条改为虚线) ---
+    const distanceChart = echarts.init(document.getElementById('distanceChart'));
+    distanceChart.setOption({
+        tooltip: { trigger: 'axis' },
+        toolbox: {
+            show: true,
+            iconStyle: { borderColor: '#ecf0f1' },
+            feature: {
+                saveAsImage: { show: true, title: '保存为图片' }
+            }
+        },
+        xAxis: { type: 'category', data: stationNames },
+        yAxis: { type: 'value' },
+        series: [{
+            name: '距离',
+            type: 'line',
+            step: 'middle', // 改变属性：阶梯线图
+            data: distanceData,
+            symbol: 'rect', // 改变属性：方形点
+            symbolSize: 10,
+            lineStyle: { 
+                type: 'dotted', // 改变属性：点状虚线
+                width: 3,
+                color: '#2ecc71' // 改变颜色：翠绿色
+            },
+            itemStyle: { color: '#2ecc71' }
+        }]
+    });
+
+    // --- 3. 各区分布柱状图 (改变：改为横向柱状图、配色改为橙黄渐变、增加标签显示) ---
+    const districtChart = echarts.init(document.getElementById('districtChart'));
+    districtChart.setOption({
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        toolbox: {
+            show: true,
+            iconStyle: { borderColor: '#ecf0f1' },
+            feature: {
+                saveAsImage: { show: true, title: '保存为图片' }
+            }
+        },
+        xAxis: { type: 'value', minInterval: 1 },
+        yAxis: { type: 'category', data: districtNames }, // 交换轴实现横向
+        series: [{
+            name: '网点数',
+            type: 'bar',
+            data: districtValues,
+            label: { show: true, position: 'right', color: '#fff' }, // 增加数据标签
+            itemStyle: {
+                color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [ // 改变颜色：橙黄渐变
+                    { offset: 0, color: '#f39c12' },
+                    { offset: 1, color: '#d35400' }
+                ]),
+                borderRadius: [0, 5, 5, 0] // 圆角效果
+            }
+        }]
+    });
+
+    // --- 4. 地理位置散点图 (改变：配色改为极光色调、点改为波纹效果 effectScatter、背景网格强化) ---
+    const mapChart = echarts.init(document.getElementById('mapChart'));
+    mapChart.setOption({
+        tooltip: { formatter: '{b}: {c}' },
+        toolbox: {
+            show: true,
+            iconStyle: { borderColor: '#ecf0f1' },
+            feature: {
+                saveAsImage: { show: true, title: '保存为图片' }
+            }
+        },
+        xAxis: { 
+            name: '经度', min: 118.4, max: 119.1,
+            splitLine: { show: true, lineStyle: { color: '#34495e', type: 'dashed' } } 
+        },
+        yAxis: { 
+            name: '纬度', min: 31.9, max: 32.4,
+            splitLine: { show: true, lineStyle: { color: '#34495e', type: 'dashed' } } 
+        },
+        series: [
+            {
+                name: '网点',
+                type: 'effectScatter', // 改变属性：全部网点增加呼吸灯特效
+                showEffectOn: 'render',
+                rippleEffect: { brushType: 'stroke', scale: 3 },
+                data: stations.map(s => ({ name: s.name, value: [...s.coord, s.orders] })),
+                symbolSize: function (val) { return val[2] / 20; },
+                itemStyle: { color: '#00d2ff', shadowBlur: 10, shadowColor: '#00d2ff' } // 改变颜色：青蓝色
+            },
+            {
+                name: '中心',
+                type: 'scatter',
+                data: [{ name: center.name, value: [...center.coord, 999] }],
+                symbol: 'pin', // 改变属性：图钉形状
+                symbolSize: 40,
+                itemStyle: { color: '#ff4757' } // 改变颜色：鲜红色
+            }
+        ]
+    });
+
+    window.addEventListener('resize', () => {
+        orderChart.resize();
+        distanceChart.resize();
+        districtChart.resize();
+        mapChart.resize();
+    });
+</script>
+
+</body>
+</html>
